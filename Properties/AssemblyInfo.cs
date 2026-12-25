@@ -25,7 +25,7 @@ using FrostySdk;
 [assembly: Guid("29189dbc-1d9c-4760-960e-805b60211401")]
 
 [assembly: PluginDisplayName("ShaderGraph Data Viewer")]
-[assembly: PluginAuthor("Brawltendo")]
+[assembly: PluginAuthor("Brawltendo & Window")]
 [assembly: PluginVersion("1.0.0.0")]
 
 // Battlefront II doesn't use shader databases
