@@ -33,6 +33,8 @@ namespace ShaderDataPlugin
         ShaderGraphData graphInfo = new ShaderGraphData();
         private ShaderDb db;
 
+        private bool firstTimeLoad = true;
+
         static ShaderGraphEditor()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ShaderGraphEditor), new FrameworkPropertyMetadata(typeof(ShaderGraphEditor)));
@@ -110,43 +112,41 @@ namespace ShaderDataPlugin
 
         private void ShaderGraphEditor_Loaded(object sender, RoutedEventArgs e)
         {
-            List<BundleEntry> bundleEntries = new List<BundleEntry>();
-            foreach (int i in AssetEntry.Bundles)
+            if (firstTimeLoad)
             {
-                bundleEntries.Add(App.AssetManager.GetBundleEntry(i));
-            }
+                db = new ShaderDb(AssetEntry, logger);
 
-            db = new ShaderDb(bundleEntries, AssetEntry, logger);
-
-            // start loading shaderdb
-            FrostyTaskWindow.Show("Loading shader databases", "", (task) =>
-            {
-                // newer games store constant texture references as hashes
-                // SWBF2 alpha uses shaderdbs, and also needs a cache
-                if (ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedPayback
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.MassEffectAndromeda
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.Anthem
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsSquadrons
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesBattleforNeighborville
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedHeat
-                #if FROSTY_107
-                || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedUnbound 
-                #endif
-                )
+                // start loading shaderdb
+                FrostyTaskWindow.Show("Loading shader databases", "", (task) =>
                 {
-                    ShaderDb.UseCache = true;
-                    BuildTextureHashCache(task);
-                }
-                db.Load(graphInfo, task);
-            });
+                    // newer games store constant texture references as hashes
+                    // SWBF2 alpha uses shaderdbs, and also needs a cache
+                    if (ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedPayback
+                    || ProfilesLibrary.DataVersion == (int)ProfileVersion.MassEffectAndromeda
+                    || ProfilesLibrary.DataVersion == (int)ProfileVersion.Anthem
+                    || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsSquadrons
+                    || ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesBattleforNeighborville
+                    || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedHeat
+#if FROSTY_107
+                || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedUnbound 
+#endif
+                    )
+                    {
+                        BuildTextureHashCache(task);
+                    }
+                    db.Load(graphInfo);
+                });
 
-            if (db.Loaded)
-            {
-                pgAsset.SetClass(graphInfo);
-                logger.Log($"Loaded info for shader {AssetEntry.Filename}");
+                if (db.Loaded)
+                {
+                    pgAsset.SetClass(graphInfo);
+                    logger.Log($"Loaded info for shader {AssetEntry.Filename}");
+                }
+                else
+                    logger.Log($"Shader database has failed loading");
+
+                firstTimeLoad = false;
             }
-            else
-                logger.Log($"Shader database has failed loading");
         }
 
         private void ExportButton_Click(ShaderGraphEditor shaderGraphEditor, RoutedEventArgs routedEventArgs)

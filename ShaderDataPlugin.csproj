@@ -59,53 +59,48 @@
   <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='1.0.7 - Developer - Debug|net48|x64'">
     <DefineConstants>$(DefineConstants);FROSTY_107</DefineConstants>
   </PropertyGroup>
-  
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' != '1.0.7 - Release' And '$(Configuration)' != '1.0.7 - Developer - Debug'">
-    <Exec Command="xcopy /Y $(TargetPath) L:\Documents\FrostyEditor_v1.0.6.0\Plugins\&#xD;&#xA;xcopy /Y $(TargetDir)$(TargetName).pdb L:\Documents\FrostyEditor_v1.0.6.0\Plugins\" />
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+	  <Exec Command="xcopy /Y $(TargetPath) $(SolutionDir)$(OutDir)Plugins\" />
   </Target>
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' == '1.0.7 - Release' Or '$(Configuration)' == '1.0.7 - Developer - Debug'">
-    <Exec Command="xcopy /Y $(TargetPath) L:\Documents\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\Plugins\&#xD;&#xA;xcopy /Y $(TargetDir)$(TargetName).pdb L:\Documents\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\Plugins\" />
-  </Target>
-  
-  <ItemGroup>
-    <Compile Remove="Extensions\ShaderDbTestMenuExtension.cs" />
-  </ItemGroup>
-  
-  <ItemGroup>
-    <None Include="Extensions\ShaderDbTestMenuExtension.cs" />
-  </ItemGroup>
   
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAPICodePack-Shell" Version="1.1.0" />
   </ItemGroup>
   
   <ItemGroup>
+    <ProjectReference Include="..\..\FrostyControls\FrostyControls.csproj" />
+    <ProjectReference Include="..\..\FrostyHash\FrostyHash.vcxproj" />
+    <ProjectReference Include="..\..\FrostyPlugin\FrostyCore.csproj" />
+    <ProjectReference Include="..\..\FrostySdk\FrostySdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+	 <Reference Include="SharpDX">
+	   <HintPath>..\..\FrostyEditor\ThirdParty\SharpDX.dll</HintPath>
+	   <Private>False</Private>
+	 </Reference>
+	 <Reference Include="SharpDX.Direct3D11">
+	   <HintPath>..\..\FrostyEditor\ThirdParty\SharpDX.Direct3D11.dll</HintPath>
+	   <Private>False</Private>
+	 </Reference>
+  </ItemGroup>
+  
+  <ItemGroup>
     <Reference Include="FrostyControls" Condition="'$(Configuration)' == '1.0.7 - Release' Or '$(Configuration)' == '1.0.7 - Developer - Debug'">
       <HintPath>..\..\..\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\FrostyControls.dll</HintPath>
-    </Reference>
-    <Reference Include="FrostyControls" Condition="'$(Configuration)' != '1.0.7 - Release' And '$(Configuration)' != '1.0.7 - Developer - Debug'">
-      <HintPath>..\..\FrostyControls.dll</HintPath>
     </Reference>
 
     <Reference Include="FrostyCore" Condition="'$(Configuration)' == '1.0.7 - Release' Or '$(Configuration)' == '1.0.7 - Developer - Debug'">
       <HintPath>..\..\..\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\FrostyCore.dll</HintPath>
     </Reference>
-    <Reference Include="FrostyCore" Condition="'$(Configuration)' != '1.0.7 - Release' And '$(Configuration)' != '1.0.7 - Developer - Debug'">
-      <HintPath>..\..\FrostyCore.dll</HintPath>
-    </Reference>
 
     <Reference Include="FrostyHash" Condition="'$(Configuration)' == '1.0.7 - Release' Or '$(Configuration)' == '1.0.7 - Developer - Debug'">
       <HintPath>..\..\..\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\FrostyHash.dll</HintPath>
     </Reference>
-    <Reference Include="FrostyHash" Condition="'$(Configuration)' != '1.0.7 - Release' And '$(Configuration)' != '1.0.7 - Developer - Debug'">
-      <HintPath>..\..\FrostyHash.dll</HintPath>
-    </Reference>
 
     <Reference Include="FrostySdk" Condition="'$(Configuration)' == '1.0.7 - Release' Or '$(Configuration)' == '1.0.7 - Developer - Debug'">
       <HintPath>..\..\..\FrostyToolsuite\FrostyEditor\bin\Developer\Debug\FrostySdk.dll</HintPath>
-    </Reference>
-    <Reference Include="FrostySdk" Condition="'$(Configuration)' != '1.0.7 - Release' And '$(Configuration)' != '1.0.7 - Developer - Debug'">
-      <HintPath>..\..\FrostySdk.dll</HintPath>
     </Reference>
     
     <Reference Include="Microsoft.CSharp" />

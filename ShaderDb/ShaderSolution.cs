@@ -12,7 +12,7 @@ namespace ShaderDataPlugin
     {
         // hash of solution state
         public ulong stateHash;
-        public byte unk;
+        public byte renderFlags;
         // maps to SurfaceShaderType
         public byte surfaceType;
         // maps to ShaderBlendMode
@@ -54,7 +54,7 @@ namespace ShaderDataPlugin
             }
             else
             {
-                unk = reader.ReadByte();
+                renderFlags = reader.ReadByte();
             }
 
             surfaceType = reader.ReadByte();

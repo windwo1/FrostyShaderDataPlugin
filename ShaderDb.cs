@@ -1,4 +1,5 @@
-﻿using Frosty.Core;
+﻿using Frosty.Controls;
+using Frosty.Core;
 using Frosty.Core.Controls;
 using Frosty.Core.Windows;
 using FrostySdk;
@@ -7,11 +8,13 @@ using FrostySdk.Ebx;
 using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers;
+
 #if FROSTY_107
 using FrostySdk.Managers.Entries;
 #endif
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -59,24 +62,27 @@ namespace ShaderDataPlugin
 
         #region Fields
         public static uint Version = 150;
-        public static bool UseCache = false;
 
-        private List<BundleEntry> entries;
         private AssetEntry assetEntry;
         private ILogger logger;
 
-        // cached data so subsequent loads are faster
         private static Dictionary<uint, List<RenderPath>> shaderMap = new Dictionary<uint, List<RenderPath>>();
-        private static Dictionary<uint, string> textureHashMap = new Dictionary<uint, string>();
+        private static Dictionary<uint, long> shaderMapOffsets = new Dictionary<uint, long>();
+
+        private string mapCachePath;
+        private const uint cacheVersion = 5;
 
         private uint dbSize = 0;
         static bool firstTimeLoad = true;
-        static bool textureCacheLoaded = false;
         #endregion
 
-        public ShaderDb(List<BundleEntry> entriesToSearch, AssetEntry asset, ILogger inLogger)
+        public ShaderDb(ILogger inLogger)
         {
-            entries = entriesToSearch;
+            logger = inLogger;
+        }
+
+        public ShaderDb(AssetEntry asset, ILogger inLogger)
+        {
             assetEntry = asset;
             logger = inLogger;
         }
@@ -86,70 +92,564 @@ namespace ShaderDataPlugin
         /// </summary>
         /// <param name="targetData">The data to be displayed in the property grid</param>
         /// <param name="task"></param>
-        public void Load(ShaderGraphData targetData, FrostyTaskWindow task)
+        public void Load(ShaderGraphData targetData = null)
         {
-            targetData.Guid = ((EbxAssetEntry)assetEntry).Guid;
-            targetData.Name = assetEntry.Name;
+            string baseCachePath = Path.Combine(Environment.CurrentDirectory, "Caches", "ShaderData");
+            Directory.CreateDirectory(baseCachePath);
 
-            // on the first load, build a dictionary with all the necessary shader info
-            // also load the texture hash cache for the games that need it
-            if (firstTimeLoad)
+            mapCachePath = Path.Combine(baseCachePath, ProfilesLibrary.CacheName + "_shaders.cache");
+
+            if (!firstTimeLoad)
             {
-                if (UseCache && !textureCacheLoaded)
-                {
-                    string cachePath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "ShaderDataPlugin");
-                    cachePath = Path.Combine(cachePath, ((ProfileVersion)ProfilesLibrary.DataVersion).ToString());
-                    cachePath = Path.Combine(cachePath, "textures.cache");
-
-                    using (NativeReader cache = new NativeReader(File.Open(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read)))
-                    {
-                        task.Update("Loading texture hash map");
-                        int numTextures = cache.ReadInt();
-                        for (int i = 0; i < numTextures; ++i)
-                        {
-                            task.Update(progress: (i / (double)numTextures) * 100.0);
-                            uint hash = cache.ReadUInt();
-                            Guid guid = cache.ReadGuid();
-
-                            EbxAssetEntry asset = App.AssetManager.GetEbxEntry(guid);
-                            textureHashMap.Add(hash, asset.Name);
-                        }
-                    }
-                    textureCacheLoaded = true;
-                }
-
-                IEnumerable<ResAssetEntry> shaderDbs = App.AssetManager.EnumerateRes((uint)Utils.HashString("IShaderDatabase", true));
-                int dbCount = shaderDbs.Count();
-                int progress = 0;
-                bool failed = false;
-                foreach (ResAssetEntry resEntry in shaderDbs)
-                {
-                    task.Update($"Loading database: {resEntry.Name}", (progress++ / (double)dbCount) * 100.0);
-                    Read(resEntry, targetData);
-                    if (!Loaded)
-                    {
-                        logger.Log($"A shader database has failed to load");
-                        failed = true;
-                        break;
-                    }
-                }
-                firstTimeLoad = failed;
+                targetData.Guid = ((EbxAssetEntry)assetEntry).Guid;
+                targetData.Name = assetEntry.Name;
             }
 
-            uint shaderHash = (uint)Utils.HashString(assetEntry.Name, true);
-            if (shaderMap.ContainsKey(shaderHash) && !firstTimeLoad)
+            if (firstTimeLoad)
             {
-                Loaded = true;
-                targetData.RenderPaths = shaderMap[shaderHash];
+                bool needsRewrite = true;
+                if (File.Exists(mapCachePath))
+                {
+                    using (var reader = new NativeReader(new FileStream(mapCachePath, FileMode.Open)))
+                    {
+                        if (reader.ReadUInt() == cacheVersion)
+                        {
+                            needsRewrite = false;
+                        }
+                    }
+                }
+
+                if (needsRewrite)
+                {
+                    IEnumerable<ResAssetEntry> shaderDbs = App.AssetManager.EnumerateRes((uint)Utils.HashString("IShaderDatabase", true));
+                    int dbCount = shaderDbs.Count();
+                    int progress = 0;
+                    bool failed = false;
+                    foreach (ResAssetEntry resEntry in shaderDbs)
+                    {
+                        logger?.Log($"Loading database: {resEntry.Name}", (progress++ / (double)dbCount) * 100.0);
+                        Read(resEntry);
+                        if (!Loaded)
+                        {
+                            logger?.Log($"A shader database has failed to load");
+                            failed = true;
+                            break;
+                        }
+                    }
+                    firstTimeLoad = failed;
+
+                    logger?.Log("Writing Shader Cache");
+                    WriteShaderMapCache();
+                }
+                else
+                {
+                    firstTimeLoad = false;
+                }
+
+                logger?.Log("Loading Shader Database");
+                ReadShaderMapCache();
             }
             else
             {
-                Loaded = false;
-                logger.Log($"Shader {assetEntry.Filename} not found in any database");
+                uint shaderHash = (uint)Utils.HashString(assetEntry.Name, true);
+                if (shaderMapOffsets.ContainsKey(shaderHash) && !firstTimeLoad)
+                {
+                    Loaded = true;
+                    targetData.RenderPaths = GetShaderMapEntry(shaderHash);
+                }
+                else
+                {
+                    Loaded = false;
+                    logger?.Log($"Shader {assetEntry.Filename} not found in any database");
+                }
             }
         }
 
-        private void Read(ResAssetEntry db, ShaderGraphData targetData)
+        private List<RenderPath> GetShaderMapEntry(uint key)
+        {
+            long offset = shaderMapOffsets[key];
+            List<RenderPath> renderPaths = new List<RenderPath>();
+            using (var reader = new NativeReader(new FileStream(mapCachePath, FileMode.Open)))
+            {
+                reader.BaseStream.Seek(offset, SeekOrigin.Begin);
+                int renderPathCount = reader.ReadInt();
+                
+                for (int i = 0; i < renderPathCount; i++)
+                {
+                    string renderPathName = reader.ReadNullTerminatedString();
+                    uint shaderType = reader.ReadUInt();
+
+                    List<PermutationPair> pairs = new List<PermutationPair>();
+                    int pairCount = reader.ReadInt();
+                    for (int j = 0; j < pairCount; j++)
+                    {
+                        var pair = new PermutationPair
+                        {
+                            DoubleSided = reader.ReadBoolean(),
+                            GeometryDeclarationHash = reader.ReadUInt(),
+                            blendModeType = reader.ReadUInt(),
+                            state = new SolutionState
+                            {
+                                SurfaceShaderNameHash = reader.ReadUInt(),
+                                VertexShaderFragmentNameHash = reader.ReadUInt(),
+                                TessellationShaderFragmentNameHash = reader.ReadUInt(),
+                                GeometryDeclarationNameHash = reader.ReadUInt(),
+                                TessellationEnable = reader.ReadBoolean(),
+                                skinningMethodType = reader.ReadUInt(),
+                                renderModeType = reader.ReadUInt(),
+                                instancingType = reader.ReadUInt(),
+                            },
+                            ps = ReadPermutation(reader),
+                            vs = ReadPermutation(reader),
+                        };
+
+                        pairs.Add(pair);
+                    }
+
+                    var path = new RenderPath
+                    {
+                        RenderPathName = renderPathName,
+                        shaderType = shaderType,
+                        PermutationPairs = pairs
+                    };
+                    renderPaths.Add(path);
+                }
+            }
+
+            return renderPaths;
+        }
+
+        #region Read Cache
+        private void ReadShaderMapCache()
+        {
+            using (var reader = new NativeReader(new FileStream(mapCachePath, FileMode.Open)))
+            {
+                // cacheVersion
+                reader.ReadInt();
+
+                int count = reader.ReadInt();
+                for (int i = 0; i < count; i++)
+                {
+                    uint key = reader.ReadUInt();
+                    long offset = reader.ReadLong();
+                    long position = reader.BaseStream.Position;
+
+                    shaderMapOffsets.Add(key, position);
+                    reader.BaseStream.Seek(offset, SeekOrigin.Current);
+                }
+            }
+        }
+
+        private ShaderGraphPermutation ReadPermutation(NativeReader reader)
+        {
+            var constFuncs = new List<ConstantFunction>();
+            int constFuncsCount = reader.ReadInt();
+            for (int i = 0; i < constFuncsCount; i++)
+            {
+                constFuncs.Add(new ConstantFunction
+                {
+                    CBufferIndex = reader.ReadUInt(),
+                    ArraySize = reader.ReadUInt(),
+                    MatrixDims = reader.ReadUInt(),
+                    funcType = reader.ReadUInt()
+                });
+            }
+
+            var texFuncs = new List<TextureFunction>();
+            int texFuncsCount = reader.ReadInt();
+            for (int i = 0; i < texFuncsCount; i++)
+            {
+                texFuncs.Add(new TextureFunction
+                {
+                    Index = reader.ReadUInt(),
+                    funcType = reader.ReadUInt(),
+                    texType = reader.ReadUInt()
+                });
+            }
+
+            var bufferFuncs = new List<BufferFunction>();
+            int bufferFuncsCount = reader.ReadInt();
+            for (int i = 0; i < bufferFuncsCount; i++)
+            {
+                bufferFuncs.Add(new BufferFunction
+                {
+                    Index = reader.ReadUInt(),
+                    funcType = reader.ReadUInt(),
+                    bufType = reader.ReadUInt()
+                });
+            }
+
+            var valueConsts = new List<dynamic>();
+            int valueConstsCount = reader.ReadInt();
+            for (int i = 0; i < valueConstsCount; i++)
+            {
+                dynamic val = TypeLibrary.CreateObject("Vec4");
+                val.x = reader.ReadFloat();
+                val.y = reader.ReadFloat();
+                val.z = reader.ReadFloat();
+                val.w = reader.ReadFloat();
+
+                valueConsts.Add(val);
+            }
+
+            var texConsts = new List<ConstantTexture>();
+            int texConstsCount = reader.ReadInt();
+            for (int i = 0; i < texConstsCount; i++)
+            {
+                texConsts.Add(new ConstantTexture
+                {
+                    Name = reader.ReadNullTerminatedString(),
+                    Index = reader.ReadByte(),
+                    textureType = reader.ReadByte(),
+                    nameHash = reader.ReadUInt()
+                });
+            }
+
+            var externalValueConsts = new List<ExternalValue>();
+            int externalValueConstsCount = reader.ReadInt();
+            for (int i = 0; i < externalValueConstsCount; i++)
+            {
+                string name = reader.ReadNullTerminatedString();
+
+                dynamic val = TypeLibrary.CreateObject("Vec4");
+                val.x = reader.ReadFloat();
+                val.y = reader.ReadFloat();
+                val.z = reader.ReadFloat();
+                val.w = reader.ReadFloat();
+
+                string type = reader.ReadNullTerminatedString();
+                bool required = reader.ReadBoolean();
+
+                externalValueConsts.Add(new ExternalValue
+                {
+                    Name = name,
+                    DefaultValue = val,
+                    Type = type,
+                    Required = required
+                });
+            }
+
+            var externalTexConsts = new List<CString>();
+            int externalTexConstsCount = reader.ReadInt();
+            for (int i = 0; i < externalTexConstsCount; i++)
+            {
+                externalTexConsts.Add(reader.ReadNullTerminatedString());
+            }
+
+            var externalBufferConsts = new List<ExternalBuffer>();
+            int externalBufferConstsCount = reader.ReadInt();
+            for (int i = 0; i < externalBufferConstsCount; i++)
+            {
+                externalBufferConsts.Add(new ExternalBuffer
+                {
+                    Name = reader.ReadNullTerminatedString(),
+                    Type = reader.ReadNullTerminatedString(),
+                    Required = reader.ReadBoolean()
+                });
+            }
+
+            var samplerStates = new List<SamplerState>();
+            int samplerStatesCount = reader.ReadInt();
+            for (int i = 0; i < samplerStatesCount; i++)
+            {
+                uint index = reader.ReadUInt();
+                var filter = (D3D11_FILTER)reader.ReadInt();
+                var addressU = (D3D11_TEXTURE_ADDRESS_MODE)reader.ReadInt();
+                var addressV = (D3D11_TEXTURE_ADDRESS_MODE)reader.ReadInt();
+                var addressW = (D3D11_TEXTURE_ADDRESS_MODE)reader.ReadInt();
+                float mipLODBias = reader.ReadFloat();
+                uint maxAnisotropy = reader.ReadUInt();
+                var comparisonFunc = (D3D11_COMPARISON_FUNC)reader.ReadInt();
+
+                var borderColor = new List<float>();
+                int borderColorCount = reader.ReadInt();
+                for (int j = 0; j < borderColorCount; j++)
+                {
+                    borderColor.Add(reader.ReadFloat());
+                }
+
+                float minLOD = reader.ReadFloat();
+                float maxLOD = reader.ReadFloat();
+                ulong state = reader.ReadULong();
+
+                samplerStates.Add(new SamplerState
+                {
+                    index = index,
+                    desc = new D3D11_SAMPLER_DESC
+                    {
+                        Filter = filter,
+                        AddressU = addressU,
+                        AddressV = addressV,
+                        AddressW = addressW,
+                        MipLODBias = mipLODBias,
+                        MaxAnisotropy = maxAnisotropy,
+                        ComparisonFunc = comparisonFunc,
+                        BorderColor = borderColor,
+                        MinLOD = minLOD,
+                        MaxLOD = maxLOD
+                    },
+                    state = state
+                });
+            }
+
+            var vertexElements = new List<VertexElementBase>();
+            int vertexElementsCount = reader.ReadInt();
+            for (int i = 0; i < vertexElementsCount; i++)
+            {
+                string type = reader.ReadNullTerminatedString();
+                if (type == "VertexElement_Old")
+                {
+                    vertexElements.Add(new VertexElement_Old
+                    {
+                        usage = reader.ReadByte(),
+                        format = reader.ReadByte(),
+                        offset = reader.ReadByte(),
+                        streamIndex = reader.ReadByte(),
+                        Stream = new VertexElement_Old.VertexStream
+                        {
+                            stride = reader.ReadByte(),
+                            classification = reader.ReadByte()
+                        }
+                    });
+                }
+                else if (type == "VertexElement_New")
+                {
+                    vertexElements.Add(new VertexElement_New
+                    {
+                        format = reader.ReadByte(),
+                        classification = reader.ReadByte(),
+                        offset = reader.ReadByte(),
+                        streamIndex = reader.ReadByte()
+                    });
+                }
+            }
+
+            var lookup = new ShaderPermutation
+            {
+                ShaderBytecodeGuid = reader.ReadGuid(),
+                ShaderSize = reader.ReadUInt(),
+                ConstantFunctionBlocksIndex = reader.ReadUInt(),
+                TextureFunctionBlocksIndex = reader.ReadUInt(),
+                BufferFunctionBlocksIndex = reader.ReadUInt(),
+                DbOffset = reader.ReadLong(),
+                DbPath = reader.ReadNullTerminatedString()
+            };
+
+            var permutation = new ShaderGraphPermutation
+            {
+                ConstantFunctions = constFuncs,
+                TextureFunctions = texFuncs,
+                BufferFunctions = bufferFuncs,
+                ValueConstants = valueConsts,
+                TextureConstants = texConsts,
+                ExternalValueConstants = externalValueConsts,
+                ExternalTextureConstants = externalTexConsts,
+                ExternalBufferConstants = externalBufferConsts,
+                SamplerStates = samplerStates,
+                VertexElements = vertexElements,
+                shaderDataLookup = lookup
+            };
+
+            return permutation;
+        }
+        #endregion
+
+        #region Write Cache
+        private void WriteShaderMapCache()
+        {
+            using (var writer = new NativeWriter(File.Open(mapCachePath, FileMode.Create)))
+            {
+                writer.Write(cacheVersion);
+
+                writer.Write(shaderMap.Count);
+                foreach (var kvp in shaderMap)
+                {
+                    writer.Write(kvp.Key);
+
+                    long sizePos = writer.BaseStream.Position;
+                    writer.Write(0L);
+                    long dataStart = writer.BaseStream.Position;
+
+                    writer.Write(kvp.Value.Count);
+                    foreach (var renderPath in kvp.Value)
+                    {
+                        writer.WriteNullTerminatedString(renderPath.RenderPathName);
+                        writer.Write(renderPath.shaderType);
+                        writer.Write(renderPath.PermutationPairs.Count);
+                        foreach (var pair in renderPath.PermutationPairs)
+                        {
+                            writer.Write(pair.DoubleSided);
+                            writer.Write(pair.GeometryDeclarationHash);
+                            writer.Write(pair.blendModeType);
+
+                            var state = pair.SolutionState;
+                            writer.Write(state.SurfaceShaderNameHash);
+                            writer.Write(state.VertexShaderFragmentNameHash);
+                            writer.Write(state.TessellationShaderFragmentNameHash);
+                            writer.Write(state.GeometryDeclarationNameHash);
+                            writer.Write(state.TessellationEnable);
+                            writer.Write(state.skinningMethodType);
+                            writer.Write(state.renderModeType);
+                            writer.Write(state.instancingType);
+
+                            WritePermutation(writer, pair.PixelShader);
+                            WritePermutation(writer, pair.VertexShader);
+                        }
+                    }
+
+                    long dataEnd = writer.BaseStream.Position;
+                    writer.BaseStream.Position = sizePos;
+                    writer.Write(dataEnd - dataStart);
+                    writer.BaseStream.Position = dataEnd;
+                }
+            }
+        }
+
+        private void WritePermutation(NativeWriter writer, ShaderGraphPermutation permutation)
+        {
+            // ConstantFunctions (List<ConstantFunction>)
+            writer.Write(permutation.ConstantFunctions.Count);
+            foreach (var constFunc in permutation.ConstantFunctions)
+            {
+                writer.Write(constFunc.CBufferIndex);
+                writer.Write(constFunc.ArraySize);
+                writer.Write(constFunc.MatrixDims);
+                writer.Write(constFunc.funcType);
+            }
+
+            // TextureFunctions (List<TextureFunction>)
+            writer.Write(permutation.TextureFunctions.Count);
+            foreach (var texFunc in permutation.TextureFunctions)
+            {
+                writer.Write(texFunc.Index);
+                writer.Write(texFunc.funcType);
+                writer.Write(texFunc.texType);
+            }
+
+            // BufferFunctions (List<BufferFunction>)
+            writer.Write(permutation.BufferFunctions.Count);
+            foreach (var bufferFunc in permutation.BufferFunctions)
+            {
+                writer.Write(bufferFunc.Index);
+                writer.Write(bufferFunc.funcType);
+                writer.Write(bufferFunc.bufType);
+            }
+
+            // ValueConstants (List<dynamic>)
+            writer.Write(permutation.ValueConstants.Count);
+            foreach (var valueConst in permutation.ValueConstants)
+            {
+                // always a FrostySdk.Ebx.Vec4
+                writer.Write(valueConst.x);
+                writer.Write(valueConst.y);
+                writer.Write(valueConst.z);
+                writer.Write(valueConst.w);
+            }
+
+            // TextureConstants (List<ConstantTexture>)
+            writer.Write(permutation.TextureConstants.Count);
+            foreach (var texConst in permutation.TextureConstants)
+            {
+                writer.WriteNullTerminatedString(texConst.Name);
+                writer.Write(texConst.Index);
+                writer.Write(texConst.textureType);
+                writer.Write(texConst.nameHash);
+            }
+
+            // ExternalValueConstants (List<ExternalValue>)
+            writer.Write(permutation.ExternalValueConstants.Count);
+            foreach (var externalValueConst in permutation.ExternalValueConstants)
+            {
+                writer.WriteNullTerminatedString(externalValueConst.Name);
+
+                // always a FrostySdk.Ebx.Vec4
+                writer.Write(externalValueConst.DefaultValue.x);
+                writer.Write(externalValueConst.DefaultValue.y);
+                writer.Write(externalValueConst.DefaultValue.z);
+                writer.Write(externalValueConst.DefaultValue.w);
+
+                writer.WriteNullTerminatedString(externalValueConst.Type);
+                writer.Write(externalValueConst.Required);
+            }
+
+            // ExternalTextureConstants (List<CString>)
+            writer.Write(permutation.ExternalTextureConstants.Count);
+            foreach (var externalTexConst in permutation.ExternalTextureConstants)
+            {
+                writer.WriteNullTerminatedString(externalTexConst);
+            }
+
+            // ExternalBufferConstants (List<ExternalBuffer>)
+            writer.Write(permutation.ExternalBufferConstants.Count);
+            foreach (var externalBufferConst in permutation.ExternalBufferConstants)
+            {
+                writer.WriteNullTerminatedString(externalBufferConst.Name);
+                writer.WriteNullTerminatedString(externalBufferConst.Type);
+                writer.Write(externalBufferConst.Required);
+            }
+
+            // SamplerStates (List<SamplerState>)
+            writer.Write(permutation.SamplerStates.Count);
+            foreach (var samplerState in permutation.SamplerStates)
+            {
+                writer.Write(samplerState.index);
+
+                var desc = samplerState.desc;
+                writer.Write((int)desc.Filter);
+                writer.Write((int)desc.AddressU);
+                writer.Write((int)desc.AddressV);
+                writer.Write((int)desc.AddressW);
+                writer.Write(desc.MipLODBias);
+                writer.Write(desc.MaxAnisotropy);
+                writer.Write((int)desc.ComparisonFunc);
+                writer.Write(desc.BorderColor.Count);
+                foreach (float value3 in desc.BorderColor)
+                {
+                    writer.Write(value3);
+                }
+                writer.Write(desc.MinLOD);
+                writer.Write(desc.MaxLOD);
+
+                writer.Write(samplerState.state);
+            }
+
+            // VertexElements (List<VertexElementBase>)
+            writer.Write(permutation.VertexElements.Count);
+            foreach (var vertexElement in permutation.VertexElements)
+            {
+                writer.WriteNullTerminatedString(vertexElement.GetType().Name);
+
+                if (vertexElement is VertexElement_Old oldElement)
+                {
+                    writer.Write(oldElement.usage);
+                    writer.Write(oldElement.format);
+                    writer.Write(oldElement.offset);
+                    writer.Write(oldElement.streamIndex);
+                    writer.Write(oldElement.Stream.stride);
+                    writer.Write(oldElement.Stream.classification);
+                }
+                else if (vertexElement is VertexElement_New newElement)
+                {
+                    writer.Write(newElement.format);
+                    writer.Write(newElement.classification);
+                    writer.Write(newElement.offset);
+                    writer.Write(newElement.streamIndex);
+                }
+            }
+
+            // shaderDataLookup (ShaderDataPermutation)
+            var lookup = permutation.shaderDataLookup;
+            writer.Write(lookup.ShaderBytecodeGuid.ToByteArray());
+            writer.Write(lookup.ShaderSize);
+            writer.Write(lookup.ConstantFunctionBlocksIndex);
+            writer.Write(lookup.TextureFunctionBlocksIndex);
+            writer.Write(lookup.BufferFunctionBlocksIndex);
+            writer.Write(lookup.DbOffset);
+            writer.WriteNullTerminatedString(lookup.DbPath);
+        }
+        #endregion
+
+        private void Read(ResAssetEntry db)
         {
             Stream resStream = App.AssetManager.GetRes(db);
             using (NativeReader reader = new NativeReader(resStream))
@@ -218,7 +718,7 @@ namespace ShaderDataPlugin
                             break;
                         default:
                             Loaded = false;
-                            logger.Log($"Shader database version {Version} is not supported at this time");
+                            logger?.Log($"Shader database version {Version} is not supported at this time");
                             return;
                     }
 
@@ -363,30 +863,18 @@ namespace ShaderDataPlugin
                     for (int i = 0; i < solutionCount; ++i)
                         solutions.Add(new ShaderSolution(reader));
 
-                    // get all geometry declaration hashes from the shader solution states
-                    // this is the only data needed from them so that the geometry declarations can be looked up later
+                    // get shader state solutions
                     uint stateCount = reader.ReadUInt();
                     List<uint> geomDeclLookupList = new List<uint>();
+                    List<ShaderSolutionState> states = new List<ShaderSolutionState>();
                     for (int i = 0; i < stateCount; ++i)
                     {
-                        // surfaceShaderNameHash
-                        reader.ReadUInt();
-                        // vertexShaderFragmentNameHash
-                        reader.ReadUInt();
-                        // tessellationShaderFragmentNameHash
-                        reader.ReadUInt();
+                        ShaderSolutionState state = new ShaderSolutionState(reader);
+                        states.Add(state);
 
-                        // geometryDeclarationHash
                         // since newer games don't look up vertex elements with this hash, we can skip adding them to the list
-                        if (Version >= (int)ShaderDBVersion.Anthem)
-                            reader.ReadUInt();
-                        else
-                            geomDeclLookupList.Add(reader.ReadUInt());
-
-                        // renderStateFlags
-                        reader.ReadUInt();
-                        // unknown data
-                        reader.ReadBytes(12);
+                        if (Version < (int)ShaderDBVersion.Anthem)
+                            geomDeclLookupList.Add(state.geometryDeclarationHash);
                     }
 
                     uint geometryDeclarationsCount = reader.ReadUInt();
@@ -483,16 +971,18 @@ namespace ShaderDataPlugin
 
                     uint shaderCount = reader.ReadUInt();
                     Dictionary<uint, List<uint>> surfaceShaderSolutionMap = new Dictionary<uint, List<uint>>();
+                    List<byte> shaderTypes = new List<byte>();
                     // get shader map
                     for (int i = 0; i < shaderCount; ++i)
                     {
                         uint key = reader.ReadUInt();
+                        byte shaderType;
 
-                        // shaderType, maps to SurfaceShaderType
+                        // maps to SurfaceShaderType
                         if (Version != (int)ShaderDBVersion.MassEffectAndromeda && Version != (int)ShaderDBVersion.BattlefieldV)
-                            reader.ReadUInt();
+                            shaderType = (byte)reader.ReadUInt();
                         else
-                            reader.ReadByte();
+                            shaderType = reader.ReadByte();
                         // unknown data
                         switch ((ShaderDBVersion)Version)
                         {
@@ -609,10 +1099,12 @@ namespace ShaderDataPlugin
                             }
                         }
                         surfaceShaderSolutionMap.Add(key, solutionIndices);
+                        shaderTypes.Add(shaderType);
                     }
 
                     try
                     {
+                        int index = 0;
                         foreach (uint key in surfaceShaderSolutionMap.Keys)
                         {
                             List<uint> indices = surfaceShaderSolutionMap[key];
@@ -624,32 +1116,57 @@ namespace ShaderDataPlugin
                             }
                             string pathName = TypeLibrary.GetType("ShaderRenderPath").GetEnumName(renderPath);
 
-
                             List<PermutationPair> permutationPairs;
-                            try
+
+                            var match = shaderMap[key].Find(x => x.RenderPathName == pathName);
+                            if (match != null)
                             {
-                                permutationPairs = shaderMap[key].Find(x => x.RenderPathName == pathName).PermutationPairs;
+                                permutationPairs = match.PermutationPairs;
+                                match.shaderType = shaderTypes[index];
                             }
-                            catch
+                            else
                             {
                                 RenderPath path = new RenderPath() { RenderPathName = pathName };
                                 shaderMap[key].Add(path);
                                 permutationPairs = path.PermutationPairs;
+                                path.shaderType = shaderTypes[index];
                             }
 
                             // fill in shader data
                             for (int i = 0; i < indices.Count; ++i)
                             {
                                 int solutionIndex = (int)indices[i];
+                                ShaderSolutionState state = states[solutionIndex];
                                 PermutationPair pair = new PermutationPair();
                                 pair.ps = new ShaderGraphPermutation();
                                 pair.vs = new ShaderGraphPermutation();
+                                pair.state = new SolutionState
+                                {
+                                    SurfaceShaderNameHash = state.surfaceShaderNameHash,
+                                    VertexShaderFragmentNameHash = state.vertexShaderFragmentNameHash,
+                                    TessellationShaderFragmentNameHash = state.tessellationShaderFragmentNameHash,
+                                    GeometryDeclarationNameHash = state.geometryDeclarationHash,
+                                    TessellationEnable = state.tessellationEnable,
+                                    skinningMethodType = state.skinningMethod,
+                                    renderModeType = state.renderMode,
+                                    instancingType = state.instancingMethod
+                                };
                                 List<VertexElementBase> elems;
+                                uint geomDeclHash;
                                 if (Version > (int)ShaderDBVersion.BattlefieldV)
-                                    elems = geomDecls[geomDeclLookupList[(int)solutions[solutionIndex].vertexPermutationIndex]];
+                                {
+                                    geomDeclHash = geomDeclLookupList[(int)solutions[solutionIndex].vertexPermutationIndex];
+                                    elems = geomDecls[geomDeclHash];
+                                }
                                 else
-                                    elems = geomDecls[geomDeclLookupList[solutionIndex]];
+                                {
+                                    geomDeclHash = geomDeclLookupList[solutionIndex];
+                                    elems = geomDecls[geomDeclHash];
+                                }
 
+                                pair.GeometryDeclarationHash = geomDeclHash;
+                                pair.DoubleSided = (solutions[solutionIndex].renderFlags & 0x01) != 0;
+                                pair.blendModeType = solutions[solutionIndex].blendMode;
                                 pair.PixelShader.VertexElements = elems;
                                 int pixelPermutationIdx = (int)solutions[solutionIndex].pixelPermutationIndex;
                                 if (pixelPermutationIdx > 0)
@@ -663,15 +1180,21 @@ namespace ShaderDataPlugin
                                 }
 
                                 pair.VertexShader.VertexElements = elems;
-                                pair.vs.shaderDataLookup = vsPermutations[(int)solutions[solutionIndex].vertexPermutationIndex];
-                                GetShaderPermutation(shaderConstants[(int)solutions[solutionIndex].vertexConstantsIndex],
-                                    constantFunctionBlocks.Count > 0 ? constantFunctionBlocks[(int)pair.vs.shaderDataLookup.ConstantFunctionBlocksIndex] : null,
-                                    textureFunctionBlocks.Count > 0 ? textureFunctionBlocks[(int)pair.vs.shaderDataLookup.TextureFunctionBlocksIndex] : null,
-                                    bufferFunctionBlocks.Count > 0 ? bufferFunctionBlocks[(int)pair.vs.shaderDataLookup.BufferFunctionBlocksIndex] : null,
-                                    ref pair.vs);
+
+                                if (solutions[solutionIndex].vertexPermutationIndex != ulong.MaxValue)
+                                {
+                                    pair.vs.shaderDataLookup = vsPermutations[(int)solutions[solutionIndex].vertexPermutationIndex];
+                                    GetShaderPermutation(shaderConstants[(int)solutions[solutionIndex].vertexConstantsIndex],
+                                        constantFunctionBlocks.Count > 0 ? constantFunctionBlocks[(int)pair.vs.shaderDataLookup.ConstantFunctionBlocksIndex] : null,
+                                        textureFunctionBlocks.Count > 0 ? textureFunctionBlocks[(int)pair.vs.shaderDataLookup.TextureFunctionBlocksIndex] : null,
+                                        bufferFunctionBlocks.Count > 0 ? bufferFunctionBlocks[(int)pair.vs.shaderDataLookup.BufferFunctionBlocksIndex] : null,
+                                        ref pair.vs);
+                                }
 
                                 permutationPairs.Add(pair);
                             }
+
+                            index++;
                         }
 
                         Loaded = true;
@@ -679,7 +1202,8 @@ namespace ShaderDataPlugin
                     catch (Exception ex)
                     {
                         Loaded = false;
-                        logger.Log($"Encountered error building shader map in database: {db.Name}" +
+
+                        App.Logger.LogError($"Encountered error building shader map in database: {db.Name}" +
                             $"\nMessage ---\n{ex.Message}" +
                             $"\nStackTrace ---\n{ex.StackTrace}" +
                             $"\nTargetSite ---\n{ex.TargetSite}");
@@ -746,6 +1270,7 @@ namespace ShaderDataPlugin
             permutation.ValueConstants = constants.valueConstants;
             foreach (TextureConstant tex in constants.textureConstants)
             {
+#if false
                 if (!textureHashMap.ContainsKey(tex.nameHash))
                 {
                     // I've only seen this happen with Unbound
@@ -754,8 +1279,27 @@ namespace ShaderDataPlugin
                 }
                 else
                 {
-                    permutation.TextureConstants.Add(UseCache ? textureHashMap[tex.nameHash] : tex.name);
+                    permutation.TextureConstants.Add(tex.name);
                 }
+#endif
+
+                string name = tex.name ?? "";
+                EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
+                while (entry == null && name.Length != 0)
+                {
+                    name = name.Remove(name.Length - 1, 1);
+                    entry = App.AssetManager.GetEbxEntry(name);
+                }
+
+                permutation.TextureConstants.Add
+                (
+                    new ConstantTexture
+                    {
+                        Name = name,
+                        Index = tex.index,
+                        nameHash = tex.nameHash
+                    }
+                );
             }
             foreach (ExternalValueConstant val in constants.externalValueConstants)
             {

@@ -104,6 +104,10 @@ namespace ShaderDataPlugin
         [DisplayName("State")]
         public ulong state { get; set; }
 
+        public SamplerState()
+        {
+        }
+
         public SamplerState(NativeReader reader)
         {
             index = reader.ReadUInt();

@@ -32,3 +32,5 @@ using FrostySdk;
 [assembly: PluginNotValidForProfile((int)ProfileVersion.StarWarsBattlefrontII)]
 //[assembly: RegisterMenuExtension(typeof(ShaderDbTestMenuExtension))]
 [assembly: RegisterAssetDefinition("ShaderGraph", typeof(ShaderGraphAssetDefinition))]
+
+[assembly: RegisterStartupAction(typeof(Startup))]
