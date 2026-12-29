@@ -34,21 +34,21 @@ namespace ShaderDataPlugin
         public byte[] data;
         public Guid genericShaderSolutionHash;
 
-        public ShaderSolution(NativeReader reader)
+        public ShaderSolution(NativeReader reader, uint version)
         {
             // BF1 doesn't have a solution state hash
-            if (ShaderDb.Version != (int)ShaderDBVersion.Battlefield1)
+            if (version != (int)ShaderDBVersion.Battlefield1)
             {
-                if (ShaderDb.Version == (int)ShaderDBVersion.BattlefieldV || (ShaderDb.Version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst))
+                if (version == (int)ShaderDBVersion.BattlefieldV || (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst))
                     reader.ReadUInt(); // seems to be some sort of index
                 else
                     stateHash = reader.ReadULong();
             }
-            if (ShaderDb.Version == (int)ShaderDBVersion.Anthem
-            || ShaderDb.Version == (int)ShaderDBVersion.StarWarsSquadrons
-            || ShaderDb.Version == (int)ShaderDBVersion.PvZBattleForNeighborville
-            || ShaderDb.Version == (int)ShaderDBVersion.NFSHeat
-            || ShaderDb.Version == (int)ShaderDBVersion.NFSUnbound)
+            if (version == (int)ShaderDBVersion.Anthem
+            || version == (int)ShaderDBVersion.StarWarsSquadrons
+            || version == (int)ShaderDBVersion.PvZBattleForNeighborville
+            || version == (int)ShaderDBVersion.NFSHeat
+            || version == (int)ShaderDBVersion.NFSUnbound)
             {
                 reader.ReadUShort();
             }
@@ -60,7 +60,7 @@ namespace ShaderDataPlugin
             surfaceType = reader.ReadByte();
             blendMode = reader.ReadByte();
             dispatchBlendMode = reader.ReadByte();
-            switch ((ShaderDBVersion)ShaderDb.Version)
+            switch ((ShaderDBVersion)version)
             {
                 case ShaderDBVersion.Battlefield4:
                 case ShaderDBVersion.DragonAgeInquisition:
@@ -71,7 +71,7 @@ namespace ShaderDataPlugin
                 case ShaderDBVersion.NFSPayback_MECatalyst:
                 case ShaderDBVersion.MassEffectAndromeda:
                 case ShaderDBVersion.Battlefield1:
-                    if (ShaderDb.Version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
+                    if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
                         break;
                     pad = reader.ReadUInt();
                     break;
@@ -94,7 +94,7 @@ namespace ShaderDataPlugin
             geometryPermutationIndex = reader.ReadULong();
             hullPermutationIndex = reader.ReadULong();
             domainPermutationIndex = reader.ReadULong();
-            if (ShaderDb.Version == (int)ShaderDBVersion.BattlefieldV || ShaderDb.Version == (int)ShaderDBVersion.NFSUnbound)
+            if (version == (int)ShaderDBVersion.BattlefieldV || version == (int)ShaderDBVersion.NFSUnbound)
             {
                 // BFV has extra permutation indices for its new (unknown) permutation types
                 // also present in NFS Unbound, seems to be unused
@@ -104,18 +104,18 @@ namespace ShaderDataPlugin
             }
             vertexConstantsIndex = reader.ReadULong();
             pixelConstantsIndex = reader.ReadULong();
-            if (ShaderDb.Version == (int)ShaderDBVersion.DragonAgeInquisition)
+            if (version == (int)ShaderDBVersion.DragonAgeInquisition)
             {
                 // DAI has 2 extra index refs compared to other FB2013 games, probably for hull and domain constants
                 reader.ReadULong();
                 reader.ReadULong();
             }
-            if (ShaderDb.Version > (int)ShaderDBVersion.NFSRivals)
+            if (version > (int)ShaderDBVersion.NFSRivals)
             {
                 hullConstantsIndex = reader.ReadULong();
                 domainConstantsIndex = reader.ReadULong();
                 geometryConstantsIndex = reader.ReadULong();
-                if (ShaderDb.Version == (int)ShaderDBVersion.BattlefieldV || ShaderDb.Version == (int)ShaderDBVersion.NFSUnbound)
+                if (version == (int)ShaderDBVersion.BattlefieldV || version == (int)ShaderDBVersion.NFSUnbound)
                 {
                     // BFV has extra constants indices for its new (unknown) permutation types
                     // also present in NFS Unbound, seems to be unused
@@ -123,7 +123,7 @@ namespace ShaderDataPlugin
                     reader.ReadULong();
                     reader.ReadULong();
                 }
-                switch ((ShaderDBVersion)ShaderDb.Version)
+                switch ((ShaderDBVersion)version)
                 {
                     case ShaderDBVersion.NFS2015_PvZGardenWarfare2:
                     case ShaderDBVersion.StarWarsBattlefront1:
@@ -132,8 +132,8 @@ namespace ShaderDataPlugin
                     case ShaderDBVersion.MassEffectAndromeda:
                     case ShaderDBVersion.Battlefield1:
                     case ShaderDBVersion.BattlefieldV:
-                        if (ShaderDb.Version == (int)ShaderDBVersion.MassEffectAndromeda || ShaderDb.Version == (int)ShaderDBVersion.StarWarsBattlefront2Alpha
-                        || (ShaderDb.Version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion != (int)ProfileVersion.MirrorsEdgeCatalyst))
+                        if (version == (int)ShaderDBVersion.MassEffectAndromeda || version == (int)ShaderDBVersion.StarWarsBattlefront2Alpha
+                        || (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion != (int)ProfileVersion.MirrorsEdgeCatalyst))
                             data = reader.ReadBytes(32);
                         else
                             data = reader.ReadBytes(24);

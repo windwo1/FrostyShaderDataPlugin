@@ -16,9 +16,9 @@ namespace ShaderDataPlugin
             public uint arraySize;
             public uint matrixDims;
 
-            public Constant(NativeReader reader)
+            public Constant(NativeReader reader, uint version)
             {
-                switch ((ShaderDBVersion)ShaderDb.Version)
+                switch ((ShaderDBVersion)version)
                 {
                     case ShaderDBVersion.Battlefield4:
                     case ShaderDBVersion.DragonAgeInquisition:
@@ -66,14 +66,14 @@ namespace ShaderDataPlugin
         public uint RegisterCount;
         public List<Constant> Constants = new List<Constant>();
 
-        public ConstantFunctionBlock(NativeReader reader)
+        public ConstantFunctionBlock(NativeReader reader, uint version)
         {
             uint constantCount = reader.ReadUShort();
             RegisterCount = reader.ReadUShort();
 
             for (int i = 0; i < constantCount; ++i)
             {
-                Constants.Add(new Constant(reader));
+                Constants.Add(new Constant(reader, version));
             }
         }
     }

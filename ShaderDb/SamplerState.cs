@@ -108,16 +108,16 @@ namespace ShaderDataPlugin
         {
         }
 
-        public SamplerState(NativeReader reader)
+        public SamplerState(NativeReader reader, uint version)
         {
             index = reader.ReadUInt();
             // unknown
-            if (ShaderDb.Version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
+            if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
                 reader.ReadUInt();
             desc = new D3D11_SAMPLER_DESC(reader);
             state = reader.ReadULong();
             // unknown
-            if (ShaderDb.Version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
+            if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
                 reader.ReadUInt();
         }
     }

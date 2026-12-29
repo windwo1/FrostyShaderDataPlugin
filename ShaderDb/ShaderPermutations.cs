@@ -22,14 +22,14 @@ namespace ShaderDataPlugin
         {
         }
 
-        public ShaderPermutation(NativeReader reader, string pathName)
+        public ShaderPermutation(NativeReader reader, string pathName, uint version)
         {
             // shader GUID
-            if (ShaderDb.Version != (int)ShaderDBVersion.Anthem)
+            if (version != (int)ShaderDBVersion.Anthem)
                 reader.ReadGuid();
-            if (ShaderDb.Version == (int)ShaderDBVersion.PvZBattleForNeighborville
-            || ShaderDb.Version == (int)ShaderDBVersion.NFSHeat
-            || ShaderDb.Version == (int)ShaderDBVersion.NFSUnbound)
+            if (version == (int)ShaderDBVersion.PvZBattleForNeighborville
+            || version == (int)ShaderDBVersion.NFSHeat
+            || version == (int)ShaderDBVersion.NFSUnbound)
             {
                 // newer games don't embed bytecode in the database anymore
                 // in its place is a GUID which is the name of a resource containing the shader bytecode
@@ -44,13 +44,13 @@ namespace ShaderDataPlugin
                 reader.ReadBytes((int)ShaderSize);
             }
 
-            if (ShaderDb.Version != (int)ShaderDBVersion.Anthem)
+            if (version != (int)ShaderDBVersion.Anthem)
             {
                 // constantsIndex
                 reader.ReadUInt();
                 ConstantFunctionBlocksIndex = reader.ReadUInt();
                 TextureFunctionBlocksIndex = reader.ReadUInt();
-                if (ShaderDb.Version > (int)ShaderDBVersion.NFSRivals)
+                if (version > (int)ShaderDBVersion.NFSRivals)
                     BufferFunctionBlocksIndex = reader.ReadUInt();
             }
         }
@@ -62,10 +62,10 @@ namespace ShaderDataPlugin
         {
         }
 
-        public VertexShaderPermutation(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public VertexShaderPermutation(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
-            switch ((ShaderDBVersion)ShaderDb.Version)
+            switch ((ShaderDBVersion)version)
             {
                 case ShaderDBVersion.Battlefield4:
                 case ShaderDBVersion.DragonAgeInquisition:
@@ -86,7 +86,7 @@ namespace ShaderDataPlugin
                         count = reader.ReadUInt();
                         reader.ReadBytes((int)count * 24);
 
-                        if (ShaderDb.Version < (int)ShaderDBVersion.NFS2015_PvZGardenWarfare2)
+                        if (version < (int)ShaderDBVersion.NFS2015_PvZGardenWarfare2)
                         {
                             // list of strings presumably for each texcoord; haven't seen them say anything other than TEXCOORD
                             count = reader.ReadUInt();
@@ -94,7 +94,7 @@ namespace ShaderDataPlugin
                                 reader.ReadNullTerminatedString();
                         }
 
-                        if (ShaderDb.Version != (int)ShaderDBVersion.NFSRivals)
+                        if (version != (int)ShaderDBVersion.NFSRivals)
                         {
                             // some array of 4 byte structs
                             count = reader.ReadUInt();
@@ -121,10 +121,10 @@ namespace ShaderDataPlugin
         {
         }
 
-        public PixelShaderPermutation(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public PixelShaderPermutation(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
-            switch ((ShaderDBVersion)ShaderDb.Version)
+            switch ((ShaderDBVersion)version)
             {
                 case ShaderDBVersion.Battlefield4:
                 case ShaderDBVersion.DragonAgeInquisition:
@@ -174,10 +174,10 @@ namespace ShaderDataPlugin
         {
         }
 
-        public HullShaderPermutation(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public HullShaderPermutation(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
-            switch ((ShaderDBVersion)ShaderDb.Version)
+            switch ((ShaderDBVersion)version)
             {
                 case ShaderDBVersion.Battlefield4:
                 case ShaderDBVersion.DragonAgeInquisition:
@@ -209,10 +209,10 @@ namespace ShaderDataPlugin
         {
         }
 
-        public DomainShaderPermutation(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public DomainShaderPermutation(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
-            switch ((ShaderDBVersion)ShaderDb.Version)
+            switch ((ShaderDBVersion)version)
             {
                 case ShaderDBVersion.Battlefield4:
                 case ShaderDBVersion.DragonAgeInquisition:
@@ -287,8 +287,8 @@ namespace ShaderDataPlugin
         {
         }
 
-        public BFVUnkShaderPermutation(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public BFVUnkShaderPermutation(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
             // unknown
             reader.ReadUInt();
@@ -302,8 +302,8 @@ namespace ShaderDataPlugin
         {
         }
 
-        public BFVUnkShaderPermutation1(NativeReader reader, string pathName)
-            : base(reader, pathName)
+        public BFVUnkShaderPermutation1(NativeReader reader, string pathName, uint version)
+            : base(reader, pathName, version)
         {
             // unknown
             reader.ReadUInt();
