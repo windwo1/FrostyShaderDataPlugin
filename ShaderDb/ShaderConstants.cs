@@ -17,6 +17,10 @@ namespace ShaderDataPlugin
         public string name { get; set; }
         public uint nameHash { get; set; }
 
+        private ushort unk1;
+        private ulong unk2;
+        private byte[] unk3;
+
         public TextureConstant(NativeReader reader, uint version)
         {
             ShaderDBVersion ver = (ShaderDBVersion)version;
@@ -30,21 +34,47 @@ namespace ShaderDataPlugin
                 nameHash = reader.ReadUInt();
                 index = reader.ReadByte();
                 textureType = reader.ReadByte();
-                reader.ReadUShort();
-                reader.ReadULong();
+                unk1 = reader.ReadUShort();
+                unk2 = reader.ReadULong();
             }
             else
             {
                 index = reader.ReadByte();
                 textureType = reader.ReadByte();
-                reader.Position += 6;
+                unk3 = reader.ReadBytes(6);
                 name = reader.ReadSizedString(144);
+            }
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            ShaderDBVersion ver = (ShaderDBVersion)version;
+            if (ver == ShaderDBVersion.StarWarsBattlefront2Alpha
+            || (ver == ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion != (int)ProfileVersion.MirrorsEdgeCatalyst) // they use the same version, yet here we are
+            || ver == ShaderDBVersion.StarWarsSquadrons
+            || ver == ShaderDBVersion.PvZBattleForNeighborville
+            || ver == ShaderDBVersion.NFSHeat
+            || ver == ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(nameHash);
+                writer.Write(index);
+                writer.Write(textureType);
+                writer.Write(unk1);
+                writer.Write(unk2);
+            }
+            else
+            {
+                writer.Write(index);
+                writer.Write(textureType);
+                writer.Write(unk3);
+                writer.WriteSizedString(name);
             }
         }
     }
 
     public class ExternalValueConstant
     {
+        public Guid paramDbKeySerialized { get; set; }
         // 32 bytes long
         public string name { get; set; }
         // param name hash
@@ -57,12 +87,15 @@ namespace ShaderDataPlugin
         // vec4 / array of 4 floats
         public dynamic defaultValue { get; set; }
 
+        private byte unknown;
+        private byte[] unboundUnknown;
+
         public ExternalValueConstant(NativeReader reader, uint version)
         {
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
             {
                 // ParamDbKeySerialized, used for accessing shader parameters via ShaderParameterEntity and other similar game objects
-                reader.ReadGuid();
+                paramDbKeySerialized = reader.ReadGuid();
             }
             name = reader.ReadSizedString(32);
 
@@ -73,7 +106,7 @@ namespace ShaderDataPlugin
             size = reader.ReadByte();
             required = reader.ReadByte();
             type = reader.ReadByte();
-            reader.Position += 1;
+            unknown = reader.ReadByte();
             defaultValue = TypeLibrary.CreateObject("Vec4");
             defaultValue.x = reader.ReadFloat();
             defaultValue.y = reader.ReadFloat();
@@ -83,13 +116,40 @@ namespace ShaderDataPlugin
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
             {
                 // unknown data
-                reader.Position += 8;
+                unboundUnknown = reader.ReadBytes(8);
+            }
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(paramDbKeySerialized);
+            }
+            writer.WriteSizedString(name);
+            if ((ShaderDBVersion)version != ShaderDBVersion.NFSUnbound)
+                writer.Write(handle);
+            writer.Write(index);
+            writer.Write(arraySize);
+            writer.Write(size);
+            writer.Write(required);
+            writer.Write(type);
+            writer.Write(unknown);
+            writer.Write(defaultValue.x);
+            writer.Write(defaultValue.z);
+            writer.Write(defaultValue.y);
+            writer.Write(defaultValue.w);
+
+            if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(unboundUnknown);
             }
         }
     }
 
     public class ExternalTextureConstant
     {
+        public Guid paramDbKeySerialized { get; set; }
         // 32 bytes long
         public string name { get; set; }
         // param name hash
@@ -98,12 +158,16 @@ namespace ShaderDataPlugin
         public byte textureType { get; set; }
         public byte flags { get; set; }
 
+        private ushort sw1Unk1;
+        private ushort sw1Unk2;
+        private byte[] unboundUnknown;
+
         public ExternalTextureConstant(NativeReader reader, uint version)
         {
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
             {
                 // ParamDbKeySerialized, used for accessing shader parameters via ShaderParameterEntity and other similar game objects
-                reader.ReadGuid();
+                paramDbKeySerialized = reader.ReadGuid();
             }
 
             name = reader.ReadSizedString(32);
@@ -111,13 +175,34 @@ namespace ShaderDataPlugin
                 handle = reader.ReadUInt();
             index = reader.ReadUShort();
             if ((ShaderDBVersion)version == ShaderDBVersion.StarWarsSquadrons)
-                reader.ReadUShort();
+                sw1Unk1 = reader.ReadUShort();
             textureType = reader.ReadByte();
             flags = reader.ReadByte();
             if ((ShaderDBVersion)version == ShaderDBVersion.StarWarsSquadrons)
-                reader.ReadUShort();
+                sw1Unk2 = reader.ReadUShort();
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
-                reader.Position += 0xc; // 12 byte unknown data
+                unboundUnknown = reader.ReadBytes(12); // 12 byte unknown data
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(paramDbKeySerialized);
+            }
+
+            writer.WriteSizedString(name);
+            if ((ShaderDBVersion)version != ShaderDBVersion.NFSUnbound)
+                writer.Write(handle);
+            writer.Write(index);
+            if ((ShaderDBVersion)version == ShaderDBVersion.StarWarsSquadrons)
+                writer.Write(sw1Unk1);
+            writer.Write(textureType);
+            writer.Write(flags);
+            if ((ShaderDBVersion)version == ShaderDBVersion.StarWarsSquadrons)
+                writer.Write(sw1Unk2);
+            if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
+                writer.Write(unboundUnknown);
         }
     }
 
@@ -139,6 +224,15 @@ namespace ShaderDataPlugin
             valueType = reader.ReadByte();
             required = reader.ReadBoolean();
         }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.WriteSizedString(name);
+            writer.Write(handle);
+            writer.Write(index);
+            writer.Write(valueType);
+            writer.Write(required);
+        }
     }
 
     public class GenericShaderConstants
@@ -151,6 +245,7 @@ namespace ShaderDataPlugin
         public ulong externalTextureConstantsOffset;
         public ulong externalBufferConstantsOffset;
         public ulong samplerStatesOffset;
+        public ulong unboundUnknown;
         public ushort constantCount;
         public ushort valueConstantStart;
         public byte valueConstantCount;
@@ -182,7 +277,7 @@ namespace ShaderDataPlugin
             samplerStatesOffset = reader.ReadULong();
 
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
-                reader.ReadULong(); // seems to always be equal to the size variable
+                unboundUnknown = reader.ReadULong(); // seems to always be equal to the size variable
 
             constantCount = reader.ReadUShort();
             valueConstantStart = reader.ReadUShort();
@@ -250,6 +345,75 @@ namespace ShaderDataPlugin
             }
 
             reader.Position = (long)(origPos + size);
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            ulong origPos = (ulong)writer.Position;
+            writer.Write(size);
+            writer.Write(pad);
+
+            writer.Write(valueConstantsOffset);
+            writer.Write(textureConstantsOffset);
+            writer.Write(externalTextureConstantsOffset);
+            if ((ShaderDBVersion)version > ShaderDBVersion.NFSRivals || (ShaderDBVersion)version == ShaderDBVersion.DragonAgeInquisition)
+                writer.Write(externalBufferConstantsOffset);
+            writer.Write(samplerStatesOffset);
+
+            if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
+                writer.Write(unboundUnknown);
+
+            writer.Write(constantCount);
+            writer.Write(valueConstantStart);
+            writer.Write(valueConstantCount);
+            writer.Write(textureConstantCount);
+            writer.Write(externalValueConstantCount);
+            writer.Write(externalTextureConstantCount);
+            if ((ShaderDBVersion)version > ShaderDBVersion.NFSRivals || (ShaderDBVersion)version == ShaderDBVersion.DragonAgeInquisition)
+                writer.Write(externalBufferConstantsOffset);
+            writer.Write(samplerStateCount);
+
+            writer.Position = (long)(origPos + valueConstantsOffset);
+            foreach (dynamic value in valueConstants)
+            {
+                writer.Write(value.x);
+                writer.Write(value.y);
+                writer.Write(value.z);
+                writer.Write(value.w);
+            }
+
+            writer.Position = (long)(origPos + textureConstantsOffset);
+            foreach (TextureConstant tex in textureConstants)
+            {
+                tex.Write(writer, version);
+            }
+
+            writer.Position = (long)(origPos + externalValueConstantsOffset);
+            foreach (ExternalValueConstant ext in externalValueConstants)
+            {
+                ext.Write(writer, version);
+            }
+
+            writer.Position = (long)(origPos + externalTextureConstantsOffset);
+            foreach (ExternalTextureConstant ext in externalTextureConstants)
+            {
+                ext.Write(writer, version);
+            }
+
+            if (version > 198 || (ShaderDBVersion)version == ShaderDBVersion.DragonAgeInquisition)
+            {
+                writer.Position = (long)(origPos + externalBufferConstantsOffset);
+                foreach (ExternalBufferConstant ext in externalBufferConstants)
+                {
+                    ext.Write(writer);
+                }
+            }
+
+            writer.Position = (long)(origPos + samplerStatesOffset);
+            foreach (SamplerState state in samplerStates)
+            {
+                state.Write(writer, version);
+            }
         }
     }
 }

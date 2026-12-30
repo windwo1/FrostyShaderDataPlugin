@@ -91,6 +91,23 @@ namespace ShaderDataPlugin
         {
 
         }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write((int)Filter);
+            writer.Write((int)AddressU);
+            writer.Write((int)AddressV);
+            writer.Write((int)AddressW);
+            writer.Write(MipLODBias);
+            writer.Write(MaxAnisotropy);
+            writer.Write((int)ComparisonFunc);
+            writer.Write(BorderColor[0]);
+            writer.Write(BorderColor[1]);
+            writer.Write(BorderColor[2]);
+            writer.Write(BorderColor[3]);
+            writer.Write(MinLOD);
+            writer.Write(MaxLOD);
+        }
     }
 
     [EbxClassMeta(EbxFieldType.Struct)]
@@ -104,6 +121,9 @@ namespace ShaderDataPlugin
         [DisplayName("State")]
         public ulong state { get; set; }
 
+        private uint unk1;
+        private uint unk2;
+
         public SamplerState()
         {
         }
@@ -113,12 +133,23 @@ namespace ShaderDataPlugin
             index = reader.ReadUInt();
             // unknown
             if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
-                reader.ReadUInt();
+                unk1 = reader.ReadUInt();
             desc = new D3D11_SAMPLER_DESC(reader);
             state = reader.ReadULong();
             // unknown
             if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
-                reader.ReadUInt();
+                unk2 = reader.ReadUInt();
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            writer.Write(index);
+            if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
+                writer.Write(unk1);
+            desc.Write(writer);
+            writer.Write(state);
+            if (version == (int)ShaderDBVersion.NFSPayback_MECatalyst && ProfilesLibrary.DataVersion == (int)ProfileVersion.MirrorsEdgeCatalyst)
+                writer.Write(unk2);
         }
     }
 }

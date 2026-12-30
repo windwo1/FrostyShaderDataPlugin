@@ -44,5 +44,22 @@ namespace ShaderDataPlugin
 
             tessellationEnable = stateInfo2[0] == 1;
         }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write(surfaceShaderNameHash);
+            writer.Write(vertexShaderFragmentNameHash);
+            writer.Write(tessellationShaderFragmentNameHash);
+            writer.Write(geometryDeclarationHash);
+            writer.Write(stateInfo1);
+            writer.Write(stateInfo2);
+
+            writer.Write(skinningMethod);
+            writer.Write(renderMode);
+            writer.Write(unknown);
+            writer.Write(instancingMethod);
+
+            writer.Write(tessellationEnable);
+        }
     }
 }

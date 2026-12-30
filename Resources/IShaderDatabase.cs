@@ -154,6 +154,34 @@ namespace ShaderDataPlugin.Resources
                 }
             }
         }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write(m_key);
+            if (m_dbVersion != (int)ShaderDBVersion.MassEffectAndromeda && m_dbVersion != (int)ShaderDBVersion.BattlefieldV)
+                writer.Write((uint)m_shaderType);
+            else
+                writer.Write(m_shaderType);
+
+            writer.Write(m_unknownData);
+
+            writer.Write(m_streamableTexturesCount);
+            writer.Write(m_streamableTextures);
+            writer.Write(m_streamableExternalTexturesCount);
+            writer.Write(m_streamableExternalTextures);
+
+            if (m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                writer.Write(m_unboundUnknown);
+
+            writer.Write(m_solutionIndices.Count);
+            foreach (uint i in m_solutionIndices)
+            {
+                if (m_dbVersion <= (int)ShaderDBVersion.NFSRivals)
+                    writer.Write((ushort)i);
+                else
+                    writer.Write(i);
+            }
+        }
     }
 
     public class ShaderDbGeometryDeclaration
@@ -271,6 +299,31 @@ namespace ShaderDataPlugin.Resources
                 m_padding = reader.ReadBytes((int)(64 - (m_elementCount * 4)));
             }
         }
+
+        public void Write(NativeWriter writer)
+        {
+            if (m_dbVersion == (int)ShaderDBVersion.StarWarsSquadrons || m_dbVersion < (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write(m_hash);
+                writer.Write(m_elements);
+                writer.Write(m_streams);
+                writer.Write((byte)m_elementCount);
+                writer.Write(m_streamCount);
+                writer.Write(m_unknown);
+            }
+            else
+            {
+                writer.Write(m_elementCount);
+                foreach (VertexElement_New element in m_vertexElements)
+                {
+                    writer.Write(element.format);
+                    writer.Write(element.classification);
+                    writer.Write(element.offset);
+                    writer.Write(element.streamIndex);
+                }
+                writer.Write(m_padding);
+            }
+        }
     }
 
     public class ShaderDbRenderPath
@@ -284,8 +337,8 @@ namespace ShaderDataPlugin.Resources
         public List<ConstantFunctionBlock> ConstantFunctionBlocks => m_constantFunctionBlocks;
         public List<TextureFunctionBlock> TextureFunctionBlocks => m_textureFunctionBlocks;
         public List<BufferFunctionBlock> BufferFunctionBlocks => m_bufferFunctionBlocks;
-        public List<ShaderPermutation> VSPermutations => m_vsPermutations;
-        public List<ShaderPermutation> PSPermutations => m_psPermutations;
+        public List<VertexShaderPermutation> VSPermutations => m_vsPermutations;
+        public List<PixelShaderPermutation> PSPermutations => m_psPermutations;
         public List<GeometryShaderPermutation> GeometryShaderPermutations => m_geometryShaderPermutations;
         public List<HullShaderPermutation> HullShaderPermutations => m_hullShaderPermutations;
         public List<DomainShaderPermutation> DomainShaderPermutations => m_domainShaderPermutations;
@@ -312,8 +365,8 @@ namespace ShaderDataPlugin.Resources
         private List<TextureFunctionBlock> m_textureFunctionBlocks = new List<TextureFunctionBlock>();
         private List<BufferFunctionBlock> m_bufferFunctionBlocks = new List<BufferFunctionBlock>();
 
-        private List<ShaderPermutation> m_vsPermutations = new List<ShaderPermutation>();
-        private List<ShaderPermutation> m_psPermutations = new List<ShaderPermutation>();
+        private List<VertexShaderPermutation> m_vsPermutations = new List<VertexShaderPermutation>();
+        private List<PixelShaderPermutation> m_psPermutations = new List<PixelShaderPermutation>();
         private List<GeometryShaderPermutation> m_geometryShaderPermutations = new List<GeometryShaderPermutation>();
         private List<HullShaderPermutation> m_hullShaderPermutations = new List<HullShaderPermutation>();
         private List<DomainShaderPermutation> m_domainShaderPermutations = new List<DomainShaderPermutation>();
@@ -562,6 +615,188 @@ namespace ShaderDataPlugin.Resources
 
             return true;
         }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write(m_renderPath);
+            long sizePos = writer.Position;
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write(m_qualityLevel);
+            }
+            else
+            {
+                writer.Write(0u);
+                writer.Write(m_dbVersion);
+                writer.Write(m_path);
+                writer.Write(m_qualityLevel);
+                if (m_dbVersion == (int)ShaderDBVersion.BattlefieldV)
+                    writer.Write(m_bfvUnknown);
+                if (m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                    writer.Write(m_unboundUnknown);
+            }
+
+            void WriteSize(NativeWriter writer, long startPos)
+            {
+                if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                {
+                    long currentPos = writer.Position;
+                    writer.Position = startPos;
+                    writer.Write((uint)(currentPos - startPos));
+                    writer.Position = currentPos;
+                }
+            }
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                writer.Write(0u);
+            long shaderConstantsStartPos = writer.Position;
+            writer.Write((uint)m_shaderConstants.Count);
+            foreach (GenericShaderConstants shaderConstants in m_shaderConstants)
+                shaderConstants.Write(writer, m_dbVersion);
+            WriteSize(writer, shaderConstantsStartPos);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                writer.Write(0u);
+            long constantFunctionsStartPos = writer.Position;
+            writer.Write((uint)m_constantFunctionBlocks.Count);
+            foreach (ConstantFunctionBlock constantFunction in m_constantFunctionBlocks)
+                constantFunction.Write(writer, m_dbVersion);
+            WriteSize(writer, constantFunctionsStartPos);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                writer.Write(0u);
+            long textureFunctionsStartPos = writer.Position;
+            writer.Write((uint)m_textureFunctionBlocks.Count);
+            foreach (TextureFunctionBlock textureFunction in m_textureFunctionBlocks)
+                textureFunction.Write(writer);
+            WriteSize(writer, textureFunctionsStartPos);
+
+            if (m_dbVersion > (int)ShaderDBVersion.NFSRivals)
+            {
+                if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+                    writer.Write(0u);
+                long bufferFunctionsStartPos = writer.Position;
+                writer.Write((uint)m_bufferFunctionBlocks.Count);
+                foreach (BufferFunctionBlock bufferFunction in m_bufferFunctionBlocks)
+                    bufferFunction.Write(writer);
+                WriteSize(writer, bufferFunctionsStartPos);
+            }
+
+            writer.Write((uint)m_vsPermutations.Count);
+            foreach (VertexShaderPermutation vsPermutation in m_vsPermutations)
+                vsPermutation.Write(writer, m_dbVersion);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write((uint)m_anthemUnknownVSStruct.Count);
+                foreach (AnthemUnkStruct unk in m_anthemUnknownVSStruct)
+                    unk.Write(writer);
+            }
+
+            writer.Write((uint)m_psPermutations.Count);
+            foreach (PixelShaderPermutation psPermuation in m_psPermutations)
+                psPermuation.Write(writer, m_dbVersion);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write((uint)m_anthemUnknownPSStruct.Count);
+                foreach (AnthemUnkStruct unk in m_anthemUnknownPSStruct)
+                    unk.Write(writer);
+            }
+
+            writer.Write((uint)m_geometryShaderPermutations.Count);
+            foreach (GeometryShaderPermutation gsPermutation in m_geometryShaderPermutations)
+                gsPermutation.Write(writer);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write((uint)m_anthemUnknownGSStruct.Count);
+                foreach (AnthemUnkStruct unk in m_anthemUnknownGSStruct)
+                    unk.Write(writer);
+            }
+
+            writer.Write((uint)m_hullShaderPermutations.Count);
+            foreach (HullShaderPermutation hsPermutation in m_hullShaderPermutations)
+                hsPermutation.Write(writer, m_dbVersion);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write((uint)m_anthemUnknownHSStruct.Count);
+                foreach (AnthemUnkStruct unk in m_anthemUnknownHSStruct)
+                    unk.Write(writer);
+            }
+
+            writer.Write((uint)m_domainShaderPermutations.Count);
+            foreach (DomainShaderPermutation dsPermutation in m_domainShaderPermutations)
+                dsPermutation.Write(writer, m_dbVersion);
+
+            if (m_dbVersion == (int)ShaderDBVersion.Anthem)
+            {
+                writer.Write((uint)m_anthemUnknownDSStruct.Count);
+                foreach (AnthemUnkStruct unk in m_anthemUnknownDSStruct)
+                    unk.Write(writer);
+
+                writer.Write((uint)m_anthemUnknownDSStruct1.Count);
+                foreach (AnthemUnkStruct1 unk in m_anthemUnknownDSStruct1)
+                    unk.Write(writer);
+            }
+
+            if (m_dbVersion == (int)ShaderDBVersion.BattlefieldV)
+            {
+                writer.Write((uint)m_bfvUnknownStruct1.Count);
+                foreach (BFVUnkShaderPermutation unk in m_bfvUnknownStruct1)
+                    unk.Write(writer, m_dbVersion);
+
+                writer.Write((uint)m_bfvUnknownStruct2.Count);
+                foreach (BFVUnkShaderPermutation1 unk in m_bfvUnknownStruct2)
+                    unk.Write(writer, m_dbVersion);
+
+                writer.Write((uint)m_bfvUnknownStruct3.Count);
+                foreach (BFVUnkShaderPermutation1 unk in m_bfvUnknownStruct3)
+                    unk.Write(writer, m_dbVersion);
+            }
+
+            if (m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(m_unboundUnknownArray);
+            }
+
+            writer.Write((uint)m_solutions.Count);
+            foreach (ShaderSolution solution in m_solutions)
+                solution.Write(writer, m_dbVersion);
+
+            writer.Write((uint)m_solutionStates.Count);
+            foreach (ShaderSolutionState state in m_solutionStates)
+                state.Write(writer);
+
+            writer.Write((uint)m_geometryDeclarations.Count);
+            foreach (ShaderDbGeometryDeclaration decl in m_geometryDeclarations)
+                decl.Write(writer);
+
+            if (m_dbVersion > (int)ShaderDBVersion.BattlefieldV)
+            {
+                writer.Write((uint)m_geomDeclLookupList.Count);
+                foreach (uint i in m_geomDeclLookupList)
+                    writer.Write(i);
+            }
+
+            if (m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
+            {
+                writer.Write(m_unboundUnknown1);
+            }
+
+            writer.Write((uint)m_shaderMapEntries.Count);
+            foreach (ShaderDbShaderMapEntry entry in m_shaderMapEntries)
+                entry.Write(writer);
+
+            if (m_dbVersion != (int)ShaderDBVersion.Anthem)
+            {
+                long endPos = writer.Position;
+                writer.Position = sizePos;
+                writer.Write((uint)(endPos - sizePos - 4));
+                writer.Position = endPos;
+            }
+        }
     }
 
     public class IShaderDatabase : Resource
@@ -722,6 +957,43 @@ namespace ShaderDataPlugin.Resources
             }
 
             Loaded = !failed;
+        }
+
+        public override byte[] SaveBytes()
+        {
+            if (!Loaded)
+            {
+                return base.SaveBytes();
+            }
+
+            using (NativeWriter writer = new NativeWriter(new MemoryStream()))
+            {
+                if (m_dbSize != (int)ShaderDBVersion.Anthem)
+                {
+                    writer.Write((uint)m_renderPaths.Count);
+                }
+
+                foreach (ShaderDbRenderPath path in m_renderPaths)
+                {
+                    path.Write(writer);
+                }
+
+                byte[] data = writer.ToByteArray();
+
+                if (m_dbSize == (int)ShaderDBVersion.Anthem)
+                {
+                    using (NativeWriter metaWriter = new NativeWriter(new MemoryStream()))
+                    {
+                        metaWriter.Write((uint)m_renderPaths.Count);
+                        metaWriter.Write(m_anthemUnknown);
+                        metaWriter.Write((uint)data.Length);
+                        metaWriter.Write(m_dbVersion);
+                        resMeta = metaWriter.ToByteArray();
+                    }
+                }
+
+                return data;
+            }
         }
 
         private void GetShaderPermutation(GenericShaderConstants constants,

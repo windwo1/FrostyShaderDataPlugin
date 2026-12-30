@@ -61,6 +61,52 @@ namespace ShaderDataPlugin
                         break;
                 }
             }
+
+            public void Write(NativeWriter writer, uint version)
+            {
+                switch ((ShaderDBVersion)version)
+                {
+                    case ShaderDBVersion.Battlefield4:
+                    case ShaderDBVersion.DragonAgeInquisition:
+                    case ShaderDBVersion.PvZGardenWarfare1:
+                    case ShaderDBVersion.NFSRivals:
+                        {
+                            writer.Write(constFunction);
+                            writer.Write(index);
+                            writer.Write(parameter);
+                            writer.Write(arraySize);
+                            writer.Write(matrixDims);
+                            break;
+                        }
+                    case ShaderDBVersion.NFS2015_PvZGardenWarfare2:
+                    case ShaderDBVersion.StarWarsBattlefront1:
+                    case ShaderDBVersion.NFSPayback_MECatalyst:
+                    case ShaderDBVersion.Battlefield1:
+                    case ShaderDBVersion.BattlefieldV:
+                        {
+                            writer.Write(constFunction);
+                            writer.Write(parameter);
+                            writer.Write(index);
+                            writer.Write(arraySize);
+                            writer.Write(matrixDims);
+                            break;
+                        }
+                    case ShaderDBVersion.Anthem:
+                    case ShaderDBVersion.StarWarsSquadrons:
+                    case ShaderDBVersion.PvZBattleForNeighborville:
+                    case ShaderDBVersion.NFSHeat:
+                    case ShaderDBVersion.NFSUnbound:
+                        {
+                            writer.Write(constFunction);
+                            writer.Write(parameter);
+                            writer.Write(index);
+                            writer.Write(arraySize);
+                            break;
+                        }
+                    default:
+                        break;
+                }
+            }
         }
 
         public uint RegisterCount;
@@ -74,6 +120,17 @@ namespace ShaderDataPlugin
             for (int i = 0; i < constantCount; ++i)
             {
                 Constants.Add(new Constant(reader, version));
+            }
+        }
+
+        public void Write(NativeWriter writer, uint version)
+        {
+            writer.Write((ushort)Constants.Count);
+            writer.Write(RegisterCount);
+
+            foreach (Constant constant in Constants)
+            {
+                constant.Write(writer, version);
             }
         }
     }
@@ -96,6 +153,14 @@ namespace ShaderDataPlugin
                 index = reader.ReadByte();
                 parameter = reader.ReadByte();
             }
+
+            public void Write(NativeWriter writer)
+            {
+                writer.Write(constFunction);
+                writer.Write(valueType);
+                writer.Write(index);
+                writer.Write(parameter);
+            }
         }
 
         public List<Texture> Textures = new List<Texture>();
@@ -107,6 +172,16 @@ namespace ShaderDataPlugin
             for (int i = 0; i < textureCount; ++i)
             {
                 Textures.Add(new Texture(reader));
+            }
+        }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write((uint)Textures.Count);
+            
+            foreach (Texture texture in Textures)
+            {
+                texture.Write(writer);
             }
         }
     }
@@ -127,6 +202,13 @@ namespace ShaderDataPlugin
                 valueType = reader.ReadByte();
                 index = reader.ReadByte();
             }
+
+            public void Write(NativeWriter writer)
+            {
+                writer.Write(constFunction);
+                writer.Write(valueType);
+                writer.Write(index);
+            }
         }
 
         public List<Buffer> Buffers = new List<Buffer>();
@@ -138,6 +220,16 @@ namespace ShaderDataPlugin
             for (int i = 0; i < bufferCount; ++i)
             {
                 Buffers.Add(new Buffer(reader));
+            }
+        }
+
+        public void Write(NativeWriter writer)
+        {
+            writer.Write((uint)Buffers.Count);
+
+            foreach (Buffer buffer in Buffers)
+            {
+                buffer.Write(writer);
             }
         }
     }
