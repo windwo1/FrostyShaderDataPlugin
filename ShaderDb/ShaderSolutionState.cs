@@ -53,13 +53,6 @@ namespace ShaderDataPlugin
             writer.Write(geometryDeclarationHash);
             writer.Write(stateInfo1);
             writer.Write(stateInfo2);
-
-            writer.Write(skinningMethod);
-            writer.Write(renderMode);
-            writer.Write(unknown);
-            writer.Write(instancingMethod);
-
-            writer.Write(tessellationEnable);
         }
     }
 }

@@ -567,11 +567,11 @@ namespace ShaderDataPlugin
             : base(reader, pathName, version)
         {
             // unknown
-            reader.ReadUInt();
-            reader.ReadUInt();
-            reader.ReadUInt();
-            reader.ReadUInt();
-            reader.ReadUInt();
+            unk1 = reader.ReadUInt();
+            unk2 = reader.ReadUInt();
+            unk3 = reader.ReadUInt();
+            unk4 = reader.ReadUInt();
+            unk5 = reader.ReadUInt();
         }
 
         public override void Write(NativeWriter writer, uint version)

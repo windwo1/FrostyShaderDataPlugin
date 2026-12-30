@@ -641,7 +641,7 @@ namespace ShaderDataPlugin.Resources
                 if (m_dbVersion == (int)ShaderDBVersion.Anthem || m_dbVersion == (int)ShaderDBVersion.NFSUnbound)
                 {
                     long currentPos = writer.Position;
-                    writer.Position = startPos;
+                    writer.Position = startPos - 4;
                     writer.Write((uint)(currentPos - startPos));
                     writer.Position = currentPos;
                 }
@@ -968,7 +968,7 @@ namespace ShaderDataPlugin.Resources
 
             using (NativeWriter writer = new NativeWriter(new MemoryStream()))
             {
-                if (m_dbSize != (int)ShaderDBVersion.Anthem)
+                if (m_dbVersion != (int)ShaderDBVersion.Anthem)
                 {
                     writer.Write((uint)m_renderPaths.Count);
                 }
@@ -980,7 +980,7 @@ namespace ShaderDataPlugin.Resources
 
                 byte[] data = writer.ToByteArray();
 
-                if (m_dbSize == (int)ShaderDBVersion.Anthem)
+                if (m_dbVersion == (int)ShaderDBVersion.Anthem)
                 {
                     using (NativeWriter metaWriter = new NativeWriter(new MemoryStream()))
                     {

@@ -72,10 +72,10 @@ namespace ShaderDataPlugin
                     case ShaderDBVersion.NFSRivals:
                         {
                             writer.Write(constFunction);
-                            writer.Write(index);
-                            writer.Write(parameter);
-                            writer.Write(arraySize);
-                            writer.Write(matrixDims);
+                            writer.Write((byte)index);
+                            writer.Write((byte)parameter);
+                            writer.Write((byte)arraySize);
+                            writer.Write((byte)matrixDims);
                             break;
                         }
                     case ShaderDBVersion.NFS2015_PvZGardenWarfare2:
@@ -84,11 +84,11 @@ namespace ShaderDataPlugin
                     case ShaderDBVersion.Battlefield1:
                     case ShaderDBVersion.BattlefieldV:
                         {
-                            writer.Write(constFunction);
-                            writer.Write(parameter);
-                            writer.Write(index);
-                            writer.Write(arraySize);
-                            writer.Write(matrixDims);
+                            writer.Write((byte)constFunction);
+                            writer.Write((byte)parameter);
+                            writer.Write((ushort)index);
+                            writer.Write((ushort)arraySize);
+                            writer.Write((ushort)matrixDims);
                             break;
                         }
                     case ShaderDBVersion.Anthem:
@@ -97,10 +97,10 @@ namespace ShaderDataPlugin
                     case ShaderDBVersion.NFSHeat:
                     case ShaderDBVersion.NFSUnbound:
                         {
-                            writer.Write(constFunction);
-                            writer.Write(parameter);
-                            writer.Write(index);
-                            writer.Write(arraySize);
+                            writer.Write((byte)constFunction);
+                            writer.Write((byte)parameter);
+                            writer.Write((ushort)index);
+                            writer.Write((ushort)arraySize);
                             break;
                         }
                     default:
@@ -126,7 +126,7 @@ namespace ShaderDataPlugin
         public void Write(NativeWriter writer, uint version)
         {
             writer.Write((ushort)Constants.Count);
-            writer.Write(RegisterCount);
+            writer.Write((ushort)RegisterCount);
 
             foreach (Constant constant in Constants)
             {
@@ -156,10 +156,10 @@ namespace ShaderDataPlugin
 
             public void Write(NativeWriter writer)
             {
-                writer.Write(constFunction);
-                writer.Write(valueType);
-                writer.Write(index);
-                writer.Write(parameter);
+                writer.Write((byte)constFunction);
+                writer.Write((byte)valueType);
+                writer.Write((byte)index);
+                writer.Write((byte)parameter);
             }
         }
 
@@ -205,9 +205,9 @@ namespace ShaderDataPlugin
 
             public void Write(NativeWriter writer)
             {
-                writer.Write(constFunction);
-                writer.Write(valueType);
-                writer.Write(index);
+                writer.Write((byte)constFunction);
+                writer.Write((byte)valueType);
+                writer.Write((byte)index);
             }
         }
 

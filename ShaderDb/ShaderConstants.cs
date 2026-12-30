@@ -67,7 +67,7 @@ namespace ShaderDataPlugin
                 writer.Write(index);
                 writer.Write(textureType);
                 writer.Write(unk3);
-                writer.WriteSizedString(name);
+                writer.WriteFixedSizedString(name, 144);
             }
         }
     }
@@ -126,7 +126,7 @@ namespace ShaderDataPlugin
             {
                 writer.Write(paramDbKeySerialized);
             }
-            writer.WriteSizedString(name);
+            writer.WriteFixedSizedString(name, 32);
             if ((ShaderDBVersion)version != ShaderDBVersion.NFSUnbound)
                 writer.Write(handle);
             writer.Write(index);
@@ -136,8 +136,8 @@ namespace ShaderDataPlugin
             writer.Write(type);
             writer.Write(unknown);
             writer.Write(defaultValue.x);
-            writer.Write(defaultValue.z);
             writer.Write(defaultValue.y);
+            writer.Write(defaultValue.z);
             writer.Write(defaultValue.w);
 
             if ((ShaderDBVersion)version == ShaderDBVersion.NFSUnbound)
@@ -191,7 +191,7 @@ namespace ShaderDataPlugin
                 writer.Write(paramDbKeySerialized);
             }
 
-            writer.WriteSizedString(name);
+            writer.WriteFixedSizedString(name, 32);
             if ((ShaderDBVersion)version != ShaderDBVersion.NFSUnbound)
                 writer.Write(handle);
             writer.Write(index);
@@ -227,7 +227,7 @@ namespace ShaderDataPlugin
 
         public void Write(NativeWriter writer)
         {
-            writer.WriteSizedString(name);
+            writer.WriteFixedSizedString(name, 32);
             writer.Write(handle);
             writer.Write(index);
             writer.Write(valueType);
@@ -355,6 +355,7 @@ namespace ShaderDataPlugin
 
             writer.Write(valueConstantsOffset);
             writer.Write(textureConstantsOffset);
+            writer.Write(externalValueConstantsOffset);
             writer.Write(externalTextureConstantsOffset);
             if ((ShaderDBVersion)version > ShaderDBVersion.NFSRivals || (ShaderDBVersion)version == ShaderDBVersion.DragonAgeInquisition)
                 writer.Write(externalBufferConstantsOffset);
@@ -370,7 +371,7 @@ namespace ShaderDataPlugin
             writer.Write(externalValueConstantCount);
             writer.Write(externalTextureConstantCount);
             if ((ShaderDBVersion)version > ShaderDBVersion.NFSRivals || (ShaderDBVersion)version == ShaderDBVersion.DragonAgeInquisition)
-                writer.Write(externalBufferConstantsOffset);
+                writer.Write(externalBufferConstantCount);
             writer.Write(samplerStateCount);
 
             writer.Position = (long)(origPos + valueConstantsOffset);
@@ -414,6 +415,8 @@ namespace ShaderDataPlugin
             {
                 state.Write(writer, version);
             }
+
+            writer.Position = (long)(origPos + size);
         }
     }
 }
