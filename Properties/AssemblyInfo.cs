@@ -31,6 +31,7 @@ using FrostySdk;
 // Battlefront II doesn't use shader databases
 [assembly: PluginNotValidForProfile((int)ProfileVersion.StarWarsBattlefrontII)]
 //[assembly: RegisterMenuExtension(typeof(ShaderDbTestMenuExtension))]
-[assembly: RegisterAssetDefinition("ShaderGraph", typeof(ShaderGraphAssetDefinition))]
 
 [assembly: RegisterStartupAction(typeof(Startup))]
+[assembly: RegisterAssetDefinition("ShaderGraph", typeof(ShaderGraphAssetDefinition))]
+[assembly: RegisterDataExplorerContextMenu(typeof(ShaderCopyContextMenuItem))]

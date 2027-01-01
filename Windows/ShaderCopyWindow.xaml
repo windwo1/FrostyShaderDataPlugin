@@ -1,0 +1,90 @@
+﻿<ctrl:FrostyDockableWindow x:Class="ShaderDataPlugin.Windows.ShaderCopyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ShaderDataPlugin.Windows"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+        mc:Ignorable="d"
+        Title="Copy Shader" Height="500" Width="450" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Background="{StaticResource ListBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50"/>
+            <RowDefinition/>
+            <RowDefinition Height="35"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="8">
+            <TextBlock Text="Display Name" 
+                       x:Name="shaderDisplayName"
+                       FontSize="14"
+                       Foreground="{StaticResource FontColor}"/>
+            <TextBlock Text="Name" 
+                       x:Name="shaderName"
+                       FontSize="12"
+                       Foreground="#80F8F8F8"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1"
+              Margin="5,0,5,5"
+              Background="{StaticResource WindowBackground}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="0.4*"/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Margin="4">
+                <TextBlock Text="Source ShaderDB:"
+                           Foreground="{StaticResource FontColor}"/>
+                <ComboBox x:Name="sourceComboBox"
+                          SelectionChanged="SourceComboBox_SelectionChanged"
+                          Margin="0,4,0,4"/>
+
+                <TextBlock Text="Target ShaderDB:"
+                           Foreground="{StaticResource FontColor}"
+                           Margin="0,10,0,0"/>
+                <ComboBox x:Name="targetComboBox"
+                          SelectionChanged="TargetComboBox_SelectionChanged"
+                          Margin="0,4,0,4"/>
+            </StackPanel>
+
+            <DockPanel Margin="6"
+                       Grid.Row="1">
+                <TextBlock Text="Currently in:"
+                           Foreground="#80F8F8F8"
+                           DockPanel.Dock="Top"/>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="dbList"/>
+                </ScrollViewer>
+            </DockPanel>
+            
+        </Grid>
+
+        <Button Content="Cancel"
+                x:Name="cancelButton"
+                Click="CancelButton_Click"
+                Margin="5"
+                Width="75"
+                HorizontalAlignment="Left"
+                Grid.Row="2"/>
+
+        <Button Content="Copy"
+                x:Name="copyButton"
+                Click="CopyButton_Click"
+                Margin="5"
+                Width="75"
+                HorizontalAlignment="Right"
+                Grid.Row="2"/>
+    </Grid>
+</ctrl:FrostyDockableWindow>

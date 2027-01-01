@@ -20,7 +20,7 @@ namespace ShaderDataPlugin
 
         public long DbOffset = 0;
         public string DbPath = "";
-        public byte[] ShaderSizeArray;
+        public byte[] Bytecode;
 
         public ShaderPermutation()
         {
@@ -44,7 +44,7 @@ namespace ShaderDataPlugin
                 // get current offset and db path so we can return here and grab the embedded DXBC bytecode
                 DbOffset = reader.Position;
                 DbPath = pathName;
-                ShaderSizeArray = reader.ReadBytes((int)ShaderSize);
+                Bytecode = reader.ReadBytes((int)ShaderSize);
             }
 
             if (version != (int)ShaderDBVersion.Anthem)
@@ -70,7 +70,7 @@ namespace ShaderDataPlugin
             else
             {
                 writer.Write(ShaderSize);
-                writer.Write(ShaderSizeArray);
+                writer.Write(Bytecode);
             }
 
             if (version != (int)ShaderDBVersion.Anthem)

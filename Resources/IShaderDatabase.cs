@@ -155,7 +155,7 @@ namespace ShaderDataPlugin.Resources
             }
         }
 
-        public void Write(NativeWriter writer)
+        internal void Write(NativeWriter writer)
         {
             writer.Write(m_key);
             if (m_dbVersion != (int)ShaderDBVersion.MassEffectAndromeda && m_dbVersion != (int)ShaderDBVersion.BattlefieldV)
@@ -300,7 +300,7 @@ namespace ShaderDataPlugin.Resources
             }
         }
 
-        public void Write(NativeWriter writer)
+        internal void Write(NativeWriter writer)
         {
             if (m_dbVersion == (int)ShaderDBVersion.StarWarsSquadrons || m_dbVersion < (int)ShaderDBVersion.Anthem)
             {
@@ -339,9 +339,9 @@ namespace ShaderDataPlugin.Resources
         public List<BufferFunctionBlock> BufferFunctionBlocks => m_bufferFunctionBlocks;
         public List<VertexShaderPermutation> VSPermutations => m_vsPermutations;
         public List<PixelShaderPermutation> PSPermutations => m_psPermutations;
-        public List<GeometryShaderPermutation> GeometryShaderPermutations => m_geometryShaderPermutations;
-        public List<HullShaderPermutation> HullShaderPermutations => m_hullShaderPermutations;
-        public List<DomainShaderPermutation> DomainShaderPermutations => m_domainShaderPermutations;
+        public List<GeometryShaderPermutation> GSPermutations => m_gsPermutations;
+        public List<HullShaderPermutation> HSPermutations => m_hsPermutations;
+        public List<DomainShaderPermutation> DSPermutations => m_dsPermutations;
         public List<ShaderSolution> Solutions => m_solutions;
         public List<ShaderSolutionState> SolutionStates => m_solutionStates;
         public List<ShaderDbGeometryDeclaration> GeometryDeclarations => m_geometryDeclarations;
@@ -367,9 +367,9 @@ namespace ShaderDataPlugin.Resources
 
         private List<VertexShaderPermutation> m_vsPermutations = new List<VertexShaderPermutation>();
         private List<PixelShaderPermutation> m_psPermutations = new List<PixelShaderPermutation>();
-        private List<GeometryShaderPermutation> m_geometryShaderPermutations = new List<GeometryShaderPermutation>();
-        private List<HullShaderPermutation> m_hullShaderPermutations = new List<HullShaderPermutation>();
-        private List<DomainShaderPermutation> m_domainShaderPermutations = new List<DomainShaderPermutation>();
+        private List<GeometryShaderPermutation> m_gsPermutations = new List<GeometryShaderPermutation>();
+        private List<HullShaderPermutation> m_hsPermutations = new List<HullShaderPermutation>();
+        private List<DomainShaderPermutation> m_dsPermutations = new List<DomainShaderPermutation>();
 
         private List<ShaderSolution> m_solutions = new List<ShaderSolution>();
         private List<ShaderSolutionState> m_solutionStates = new List<ShaderSolutionState>();
@@ -503,7 +503,7 @@ namespace ShaderDataPlugin.Resources
             // read geometry shader permutations
             uint geometryShaderPermutationCount = reader.ReadUInt();
             for (int i = 0; i < geometryShaderPermutationCount; ++i)
-                m_geometryShaderPermutations.Add(new GeometryShaderPermutation(reader));
+                m_gsPermutations.Add(new GeometryShaderPermutation(reader));
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
             {
@@ -515,7 +515,7 @@ namespace ShaderDataPlugin.Resources
             // read hull shader permutations
             uint hullShaderPermutationCount = reader.ReadUInt();
             for (int i = 0; i < hullShaderPermutationCount; ++i)
-                m_hullShaderPermutations.Add(new HullShaderPermutation(reader, entry.Name, m_dbVersion));
+                m_hsPermutations.Add(new HullShaderPermutation(reader, entry.Name, m_dbVersion));
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
             {
@@ -527,7 +527,7 @@ namespace ShaderDataPlugin.Resources
             // get domain shader permutations
             uint domainShaderPermutationCount = reader.ReadUInt();
             for (int i = 0; i < domainShaderPermutationCount; ++i)
-                m_domainShaderPermutations.Add(new DomainShaderPermutation(reader, entry.Name, m_dbVersion));
+                m_dsPermutations.Add(new DomainShaderPermutation(reader, entry.Name, m_dbVersion));
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
             {
@@ -616,7 +616,7 @@ namespace ShaderDataPlugin.Resources
             return true;
         }
 
-        public void Write(NativeWriter writer)
+        internal void Write(NativeWriter writer)
         {
             writer.Write(m_renderPath);
             long sizePos = writer.Position;
@@ -704,8 +704,8 @@ namespace ShaderDataPlugin.Resources
                     unk.Write(writer);
             }
 
-            writer.Write((uint)m_geometryShaderPermutations.Count);
-            foreach (GeometryShaderPermutation gsPermutation in m_geometryShaderPermutations)
+            writer.Write((uint)m_gsPermutations.Count);
+            foreach (GeometryShaderPermutation gsPermutation in m_gsPermutations)
                 gsPermutation.Write(writer);
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
@@ -715,8 +715,8 @@ namespace ShaderDataPlugin.Resources
                     unk.Write(writer);
             }
 
-            writer.Write((uint)m_hullShaderPermutations.Count);
-            foreach (HullShaderPermutation hsPermutation in m_hullShaderPermutations)
+            writer.Write((uint)m_hsPermutations.Count);
+            foreach (HullShaderPermutation hsPermutation in m_hsPermutations)
                 hsPermutation.Write(writer, m_dbVersion);
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
@@ -726,8 +726,8 @@ namespace ShaderDataPlugin.Resources
                     unk.Write(writer);
             }
 
-            writer.Write((uint)m_domainShaderPermutations.Count);
-            foreach (DomainShaderPermutation dsPermutation in m_domainShaderPermutations)
+            writer.Write((uint)m_dsPermutations.Count);
+            foreach (DomainShaderPermutation dsPermutation in m_dsPermutations)
                 dsPermutation.Write(writer, m_dbVersion);
 
             if (m_dbVersion == (int)ShaderDBVersion.Anthem)
